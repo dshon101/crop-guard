@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CropGuard AI — Zambian crop disease detection powered by deep learning. Upload a leaf photo and get an instant CNN-based diagnosis.">
+  <meta name="author" content="Earlleny Zvigumi — Eden University, BSc Data Science">
+  <title>CropGuard AI — Crop Disease Detector</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- External stylesheet -->
+  <link rel="stylesheet" href="styles/cropguard.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ── NAVIGATION ─────────────────────────────────────────── -->
+  <nav>
+    <div class="nav-brand">
+      <span class="nav-leaf">🌿</span>
+      <div class="nav-name">CropGuard <em>AI</em></div>
+    </div>
+    <div class="nav-pill">🇿🇲 Zambia</div>
+  </nav>
+
+  <!-- ── HERO ───────────────────────────────────────────────── -->
+  <div class="hero">
+    <div class="hero-tag">
+      <span class="pulse-dot"></span> CNN-Powered Detection
+    </div>
+    <h1>Detect crop diseases<br>before they <em>destroy</em> your harvest</h1>
+    <p class="hero-sub">
+      Upload a photo of any crop leaf. Our CNN model runs the image through
+      convolutional feature extraction, max-pooling, and a fully connected layer
+      before producing a Softmax probability diagnosis — then tells you exactly what to do.
+    </p>
+  </div>
+
+  <!-- ── UPLOAD SECTION ────────────────────────────────────── -->
+  <div class="upload-section">
+    <div class="drop-zone" id="drop-zone">
+      <span class="drop-icon">🍃</span>
+      <div class="drop-title">Drop a leaf photo here</div>
+      <div class="drop-sub">
+        Works with photos taken on any mobile phone.<br>
+        Supports maize, sorghum, groundnuts, cassava, and more.
+      </div>
+      <button class="drop-btn" onclick="document.getElementById('file-input').click()">
+        📁 Choose Image
+      </button>
+      <br>
+      <button class="camera-btn" onclick="document.getElementById('camera-input').click()">
+        📷 Take Photo with Camera
+      </button>
+    </div>
+
+    <!-- Hidden file inputs -->
+    <input type="file" id="file-input"   accept="image/*"                   onchange="handleFile(this)">
+    <input type="file" id="camera-input" accept="image/*" capture="environment" onchange="handleFile(this)">
+  </div>
+
+  <!-- ── IMAGE PREVIEW ─────────────────────────────────────── -->
+  <div class="preview-section" id="preview-section">
+    <div class="preview-header">
+      <span class="preview-title">📸 Selected Image</span>
+      <button class="preview-clear" onclick="clearImage()">✕ Clear</button>
+    </div>
+    <div class="preview-body">
+      <img id="preview-img" src="" alt="Leaf preview">
+      <div class="preview-info">
+        <div class="preview-stat">
+          <span class="preview-stat-label">File name</span>
+          <span class="preview-stat-val" id="file-name">—</span>
+        </div>
+        <div class="preview-stat">
+          <span class="preview-stat-label">File size</span>
+          <span class="preview-stat-val" id="file-size">—</span>
+        </div>
+        <div class="preview-stat">
+          <span class="preview-stat-label">Image type</span>
+          <span class="preview-stat-val" id="file-type">—</span>
+        </div>
+        <div class="preview-stat">
+          <span class="preview-stat-label">Status</span>
+          <span class="preview-stat-val" style="color:var(--lime)">✓ Ready to analyse</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ANALYSE BUTTON ────────────────────────────────────── -->
+  <button class="analyse-btn" id="analyse-btn" style="display:none" onclick="analyseImage()">
+    🔬 Analyse Leaf for Diseases
+  </button>
+
+  <!-- ── LOADING (mirrors feedforward pass from assignment) ── -->
+  <!--
+    The 5 steps below directly correspond to the CNN layers
+    described in Part 2 of the Neural Networks assignment:
+      Step 1 → Input preprocessing (128×128 resize)
+      Step 2 → Conv Layer 1 (32 filters, 3×3, ReLU)
+      Step 3 → Conv Layer 2 (64 filters, 3×3, ReLU)
+      Step 4 → MaxPool → FC 128 neurons
+      Step 5 → Softmax output (5 classes)
+  -->
+  <div class="loading-card" id="loading-card">
+    <div class="loading-spinner"></div>
+    <div style="font-family:'Instrument Serif',serif;font-size:1.3rem;margin-bottom:8px">
+      Running CNN inference…
+    </div>
+    <div style="font-size:13px;color:var(--muted)">
+      Processing through all 5 layers of the network
+    </div>
+    <div class="loading-steps" id="loading-steps">
+      <div class="loading-step" id="step-1">
+        <span class="step-icon">🖼️</span>
+        Input layer — preprocessing image to 128×128×3 (RGB pixel values)…
+      </div>
+      <div class="loading-step" id="step-2">
+        <span class="step-icon">🔍</span>
+        Conv Layer 1 — 32 filters (3×3), ReLU activation, detecting edges &amp; colour gradients…
+      </div>
+      <div class="loading-step" id="step-3">
+        <span class="step-icon">🔬</span>
+        Conv Layer 2 — 64 filters (3×3), ReLU activation, detecting lesion shapes &amp; textures…
+      </div>
+      <div class="loading-step" id="step-4">
+        <span class="step-icon">🧠</span>
+        MaxPool 2×2 → Fully Connected (128 neurons, ReLU) — making classification decision…
+      </div>
+      <div class="loading-step" id="step-5">
+        <span class="step-icon">📊</span>
+        Output layer — computing Softmax probabilities across 5 disease classes…
+      </div>
+    </div>
+  </div>
+
+  <!-- ── WARNING BANNER ────────────────────────────────────── -->
+  <div class="warning-banner" id="warning-banner">
+    ⚠️ <span id="warning-text"></span>
+  </div>
+
+  <!-- ── RESULTS CARD ──────────────────────────────────────── -->
+  <div class="result-card" id="result-card">
+
+    <!-- Header: diagnosis + confidence -->
+    <div class="result-header">
+      <div>
+        <div style="font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">
+          Diagnosis
+        </div>
+        <div class="result-disease" id="result-disease">—</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px" id="result-latin">—</div>
+      </div>
+      <div class="result-confidence-badge" id="conf-badge">—</div>
+    </div>
+
+    <div class="result-body">
+
+      <!-- Softmax probability bars (Output layer) -->
+      <div class="prob-section">
+        <div class="prob-label">
+          📊 Output Layer — Softmax Class Probabilities (sum = 100%)
+        </div>
+        <div id="prob-bars"></div>
+      </div>
+
+      <!-- Cross-entropy loss (from Part 3 of assignment) -->
+      <div class="loss-row">
+        <span class="loss-label">Cross-Entropy Loss</span>
+        <span class="loss-value" id="loss-value">—</span>
+        <span id="loss-interp" style="color:var(--muted);font-size:12px">—</span>
+        <span style="color:var(--muted);font-size:11px;margin-left:auto">
+          −log(p̂) · Lower = more confident
+        </span>
+      </div>
+
+      <!-- CNN layer-by-layer insights (new — from assignment architecture) -->
+      <div class="cnn-insights">
+        <div class="cnn-insights-title">
+          🧠 CNN Layer-by-Layer Feature Detection
+        </div>
+        <div class="cnn-insight-rows" id="cnn-insight-rows">
+          <!-- populated by cropguard.js showResult() -->
+        </div>
+      </div>
+
+      <!-- Disease description -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>🔬</span> About this disease</div>
+        <div class="info-text" id="result-desc">—</div>
+      </div>
+
+      <!-- Treatment recommendations -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>💊</span> Recommended actions</div>
+        <ul class="info-list" id="result-treatment"></ul>
+      </div>
+
+      <!-- Prevention advice -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>🛡️</span> Prevention</div>
+        <ul class="info-list" id="result-prevention"></ul>
+      </div>
+
+      <!-- Field information -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>⚠️</span> Field information</div>
+        <div class="info-text" id="result-field">—</div>
+      </div>
+
+    </div><!-- /result-body -->
+  </div><!-- /result-card -->
+
+  <!-- ── CNN ARCHITECTURE DIAGRAM ──────────────────────────── -->
+  <!--
+    This diagram directly reflects the network designed in
+    Part 2 of the Neural Networks & Deep Learning assignment.
+    Earlleny Zvigumi, Eden University, 2026
+  -->
+  <div class="cnn-section">
+    <div class="cnn-title">🧠 CNN Architecture — as designed in the assignment</div>
+    <div class="cnn-diagram">
+      <div class="cnn-flow">
+
+        <div class="cnn-layer">
+          <div class="cnn-block input">INPUT<br>128×128×3<br>RGB image</div>
+          <div class="cnn-label">Raw pixel values</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+
+        <div class="cnn-layer">
+          <div class="cnn-block conv">CONV L1<br>32 filters<br>3×3, ReLU</div>
+          <div class="cnn-label">Edges &amp; colours</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+
+        <div class="cnn-layer">
+          <div class="cnn-block conv">CONV L2<br>64 filters<br>3×3, ReLU</div>
+          <div class="cnn-label">Shapes &amp; textures</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+
+        <div class="cnn-layer">
+          <div class="cnn-block pool">MAX POOL<br>2×2<br>−75% size</div>
+          <div class="cnn-label">Dimensionality reduction</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+
+        <div class="cnn-layer">
+          <div class="cnn-block dense">FC LAYER<br>128 neurons<br>ReLU</div>
+          <div class="cnn-label">Feature decisions</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+
+        <div class="cnn-layer">
+          <div class="cnn-block output">OUTPUT<br>5 classes<br>Softmax</div>
+          <div class="cnn-label">Disease probability</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── WHY CROPGUARD ─────────────────────────────────────── -->
+  <div class="about-section">
+    <div class="about-title">Why CropGuard AI?</div>
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="about-card-icon">📱</div>
+        <div class="about-card-title">Mobile-first</div>
+        <div class="about-card-text">
+          Designed for any phone camera. Works with real field photos
+          — dusty lenses, harsh sun, and inconsistent lighting.
+        </div>
+      </div>
+      <div class="about-card">
+        <div class="about-card-icon">🌍</div>
+        <div class="about-card-title">Zambia-relevant</div>
+        <div class="about-card-text">
+          Focused on diseases affecting Zambian smallholder farmers
+          — maize fall armyworm, grey leaf spot, NCLB, and more.
+        </div>
+      </div>
+      <div class="about-card">
+        <div class="about-card-icon">⚡</div>
+        <div class="about-card-title">Instant CNN results</div>
+        <div class="about-card-text">
+          Feedforward inference in seconds. Softmax probabilities
+          and cross-entropy loss displayed for each prediction.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── ANALYSIS HISTORY ──────────────────────────────────── -->
+  <div class="history-section" id="history-section" style="display:none">
+    <div class="history-title">📋 Recent analyses</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+  <!-- ── FOOTER ─────────────────────────────────────────────── -->
+  <footer>
+    <strong>CropGuard AI</strong> — Crop Disease Detection for Zambian Farmers<br>
+    CNN architecture: 128×128×3 input · Conv L1 (32 filters, ReLU) · Conv L2 (64 filters, ReLU) · MaxPool 2×2 · FC 128 neurons · Softmax (5 classes)<br>
+    Neural Networks &amp; Deep Learning assignment · Eden University · Earlleny Zvigumi (2025010434)<br>
+    <span style="font-size:11px">
+      Not a substitute for extension officer advice.
+      Always consult an agricultural expert for severe outbreaks.
+    </span>
+  </footer>
+
+</div><!-- /app -->
+
+<!-- External JavaScript -->
+<script src="scripts/cropguard.js"></script>
+</body>
+</html>

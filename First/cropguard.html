@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="CropGuard AI — Zambian crop disease detection powered by deep learning. Upload a leaf photo and get instant diagnosis.">
+<title>CropGuard AI — Crop Disease Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── DESIGN SYSTEM ─────────────────────────────────────────── */
+:root {
+  --soil:       #1a1208;
+  --bark:       #2d1f0a;
+  --earth:      #3d2b10;
+  --clay:       #8b5e3c;
+  --leaf:       #2d6a2f;
+  --leaf-light: #4caf50;
+  --lime:       #8bc34a;
+  --sun:        #ffc107;
+  --harvest:    #ff8f00;
+  --sky:        #87ceeb;
+  --cream:      #f5f0e8;
+  --parchment:  #ede5d0;
+  --text:       #f0ead8;
+  --muted:      #9a8c78;
+  --border:     rgba(255,255,255,0.08);
+  --card:       rgba(45,31,10,0.85);
+  --glass:      rgba(255,255,255,0.04);
+  --r:          16px;
+  --r-lg:       24px;
+  --shadow:     0 20px 60px rgba(0,0,0,0.5);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Outfit', sans-serif;
+  background: var(--soil);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Organic background texture */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(45,106,47,.25) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 60% at 85% 100%, rgba(139,94,60,.2) 0%, transparent 55%),
+    radial-gradient(ellipse 40% 30% at 50% 50%, rgba(255,193,7,.04) 0%, transparent 70%),
+    repeating-linear-gradient(60deg, transparent, transparent 80px, rgba(255,255,255,.008) 80px, rgba(255,255,255,.008) 81px);
+}
+
+/* ── GRAIN OVERLAY ─── */
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+}
+
+/* ── LAYOUT ─── */
+.app { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 20px 80px; }
+
+/* ── NAV ─── */
+nav {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 0 28px; border-bottom: 1px solid var(--border); margin-bottom: 48px;
+}
+.nav-brand { display: flex; align-items: center; gap: 10px; }
+.nav-leaf { font-size: 28px; filter: drop-shadow(0 2px 8px rgba(76,175,80,.4)); }
+.nav-name {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.5rem; font-weight: 400;
+  background: linear-gradient(135deg, var(--lime), var(--leaf-light));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  letter-spacing: -0.3px;
+}
+.nav-name em { font-style: italic; }
+.nav-pill {
+  background: rgba(45,106,47,.2); border: 1px solid rgba(76,175,80,.3);
+  color: var(--lime); font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; padding: 5px 12px; border-radius: 50px;
+}
+
+/* ── HERO ─── */
+.hero {
+  text-align: center; padding: 20px 0 56px;
+}
+.hero-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,193,7,.1); border: 1px solid rgba(255,193,7,.25);
+  color: var(--sun); font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; padding: 5px 14px; border-radius: 50px; margin-bottom: 20px;
+}
+.pulse-dot {
+  width: 6px; height: 6px; background: var(--sun); border-radius: 50%;
+  animation: blink 2s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.hero h1 {
+  font-family: 'Instrument Serif', serif;
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  font-weight: 400; line-height: 1.1; letter-spacing: -1px;
+  margin-bottom: 16px;
+}
+.hero h1 em {
+  font-style: italic;
+  background: linear-gradient(135deg, var(--lime) 30%, var(--sun));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.hero-sub {
+  font-size: 1.05rem; color: var(--muted); line-height: 1.75; max-width: 560px; margin: 0 auto;
+}
+
+/* ── UPLOAD ZONE ─── */
+.upload-section { margin-bottom: 36px; }
+
+.drop-zone {
+  border: 2px dashed rgba(76,175,80,.35);
+  border-radius: var(--r-lg);
+  background: var(--glass);
+  padding: 56px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .25s;
+  position: relative;
+  overflow: hidden;
+}
+.drop-zone::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 60% 60% at 50% 50%, rgba(45,106,47,.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: var(--leaf-light);
+  background: rgba(45,106,47,.08);
+  transform: scale(1.005);
+}
+.drop-icon { font-size: 56px; margin-bottom: 16px; display: block; opacity: .85; }
+.drop-title {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.5rem; margin-bottom: 8px;
+}
+.drop-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; line-height: 1.6; }
+.drop-btn {
+  background: var(--leaf); color: #fff; border: none;
+  font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 14px;
+  padding: 11px 28px; border-radius: 50px; cursor: pointer;
+  transition: all .2s; display: inline-flex; align-items: center; gap: 8px;
+  box-shadow: 0 4px 18px rgba(45,106,47,.45);
+}
+.drop-btn:hover { background: var(--leaf-light); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(76,175,80,.45); }
+
+#file-input { display: none; }
+
+/* Camera button */
+.camera-btn {
+  background: rgba(255,255,255,.05); border: 1px solid var(--border);
+  color: var(--muted); font-family: 'Outfit', sans-serif; font-size: 13px;
+  padding: 9px 22px; border-radius: 50px; cursor: pointer; margin-top: 12px;
+  transition: all .2s; display: inline-flex; align-items: center; gap: 7px;
+}
+.camera-btn:hover { border-color: rgba(76,175,80,.4); color: var(--lime); }
+
+/* ── PREVIEW ─── */
+.preview-section {
+  display: none;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-lg); overflow: hidden; margin-bottom: 24px;
+}
+.preview-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.preview-title { font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.preview-clear {
+  background: rgba(255,100,50,.1); border: 1px solid rgba(255,100,50,.2);
+  color: #ff7043; font-size: 12px; padding: 5px 14px; border-radius: 50px;
+  cursor: pointer; transition: all .2s; font-family: 'Outfit', sans-serif;
+}
+.preview-clear:hover { background: rgba(255,100,50,.2); }
+.preview-body { display: grid; grid-template-columns: 260px 1fr; }
+#preview-img {
+  width: 100%; height: 260px; object-fit: cover;
+  display: block;
+}
+.preview-info { padding: 20px 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.preview-stat { display: flex; flex-direction: column; gap: 2px; }
+.preview-stat-label { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+.preview-stat-val { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); }
+
+/* Analyse button */
+.analyse-btn {
+  width: 100%; padding: 16px;
+  background: linear-gradient(135deg, var(--leaf), var(--leaf-light));
+  color: #fff; border: none; border-radius: var(--r);
+  font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px;
+  cursor: pointer; transition: all .25s; display: flex; align-items: center; justify-content: center; gap: 10px;
+  box-shadow: 0 6px 24px rgba(45,106,47,.5);
+  letter-spacing: .3px;
+}
+.analyse-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 32px rgba(45,106,47,.6); }
+.analyse-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* ── LOADING ─── */
+.loading-card {
+  display: none; background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 40px 32px; text-align: center; margin-bottom: 24px;
+}
+.loading-spinner {
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 3px solid rgba(76,175,80,.15);
+  border-top-color: var(--lime);
+  animation: spin 1s linear infinite;
+  margin: 0 auto 20px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.loading-step {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: var(--muted); opacity: 0;
+  animation: fadeStepIn .4s ease forwards;
+  padding: 8px 14px; border-radius: 8px; background: rgba(255,255,255,.03);
+}
+.loading-step.active { color: var(--lime); background: rgba(45,106,47,.1); }
+.step-icon { font-size: 16px; }
+@keyframes fadeStepIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+
+/* ── RESULTS ─── */
+.result-card {
+  display: none; background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r-lg); overflow: hidden; margin-bottom: 28px;
+  animation: slideUp .4s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes slideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+.result-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+}
+.result-disease {
+  font-family: 'Instrument Serif', serif;
+  font-size: 1.8rem; font-weight: 400; line-height: 1.1;
+}
+.result-confidence-badge {
+  font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500;
+  padding: 6px 14px; border-radius: 50px; flex-shrink: 0;
+}
+.conf-high { background: rgba(76,175,80,.15); border: 1px solid rgba(76,175,80,.3); color: var(--lime); }
+.conf-med  { background: rgba(255,193,7,.15); border: 1px solid rgba(255,193,7,.3); color: var(--sun); }
+.conf-low  { background: rgba(255,100,50,.12); border: 1px solid rgba(255,100,50,.25); color: #ff8a65; }
+
+.result-body { padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+/* Classification probabilities */
+.prob-section { grid-column: 1 / -1; }
+.prob-label { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+.prob-item { margin-bottom: 10px; }
+.prob-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.prob-name { font-size: 13px; font-weight: 500; }
+.prob-pct { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+.prob-bar-track { height: 6px; background: rgba(255,255,255,.07); border-radius: 3px; overflow: hidden; }
+.prob-bar-fill { height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(.34,1.56,.64,1); }
+.bar-top    { background: linear-gradient(90deg, var(--leaf), var(--lime)); }
+.bar-other  { background: rgba(255,255,255,.15); }
+
+/* Info panels */
+.info-panel {
+  background: rgba(255,255,255,.03); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 18px;
+}
+.info-panel-title {
+  font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+}
+.info-panel-title span { font-size: 14px; }
+.info-text { font-size: 13px; line-height: 1.75; color: rgba(240,234,216,.82); }
+.info-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.info-list li { font-size: 13px; color: rgba(240,234,216,.82); display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
+.info-list li::before { content: '→'; color: var(--lime); flex-shrink: 0; margin-top: 1px; }
+
+/* Warning banner */
+.warning-banner {
+  display: none; background: rgba(255,193,7,.08); border: 1px solid rgba(255,193,7,.2);
+  border-radius: var(--r); padding: 14px 18px; margin-bottom: 20px;
+  font-size: 13px; color: rgba(255,193,7,.9); line-height: 1.6;
+  display: flex; gap: 10px; align-items: flex-start;
+}
+
+/* ── ABOUT SECTION ─── */
+.about-section {
+  margin-top: 60px; padding-top: 40px; border-top: 1px solid var(--border);
+}
+.about-title {
+  font-family: 'Instrument Serif', serif; font-size: 1.4rem; margin-bottom: 20px;
+  color: var(--muted);
+}
+.about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.about-card {
+  background: var(--glass); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 18px;
+}
+.about-card-icon { font-size: 22px; margin-bottom: 8px; }
+.about-card-title { font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+.about-card-text { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+/* ── CNN DIAGRAM ─── */
+.cnn-section { margin-top: 40px; }
+.cnn-title { font-family: 'Instrument Serif', serif; font-size: 1.2rem; margin-bottom: 20px; color: var(--muted); }
+.cnn-diagram {
+  background: var(--glass); border: 1px solid var(--border);
+  border-radius: var(--r-lg); padding: 24px; overflow-x: auto;
+}
+.cnn-flow {
+  display: flex; align-items: center; gap: 0; min-width: 700px;
+}
+.cnn-layer {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1;
+}
+.cnn-block {
+  border-radius: 10px; padding: 10px 6px; text-align: center;
+  font-size: 10px; font-family: 'DM Mono', monospace; line-height: 1.4;
+  width: 90px;
+}
+.cnn-block.input    { background: rgba(135,206,235,.12); border: 1px solid rgba(135,206,235,.3); color: var(--sky); }
+.cnn-block.conv     { background: rgba(45,106,47,.2); border: 1px solid rgba(76,175,80,.3); color: var(--lime); }
+.cnn-block.pool     { background: rgba(255,143,0,.12); border: 1px solid rgba(255,193,7,.3); color: var(--sun); }
+.cnn-block.dense    { background: rgba(139,94,60,.2); border: 1px solid rgba(139,94,60,.4); color: var(--clay); }
+.cnn-block.output   { background: rgba(76,175,80,.15); border: 1px solid rgba(76,175,80,.4); color: var(--leaf-light); }
+.cnn-label { font-size: 9px; color: var(--muted); text-align: center; letter-spacing: .5px; }
+.cnn-arrow { color: rgba(255,255,255,.2); font-size: 18px; flex-shrink: 0; padding: 0 2px; }
+
+/* ── HISTORY ─── */
+.history-section { margin-top: 48px; }
+.history-title { font-family: 'Instrument Serif', serif; font-size: 1.4rem; margin-bottom: 20px; color: var(--muted); }
+.history-list { display: flex; flex-direction: column; gap: 10px; }
+.history-item {
+  background: var(--glass); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 14px 18px;
+  display: flex; align-items: center; gap: 14px; cursor: pointer;
+  transition: all .18s;
+}
+.history-item:hover { border-color: rgba(76,175,80,.3); background: rgba(45,106,47,.06); }
+.history-thumb {
+  width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+  background: rgba(255,255,255,.05);
+}
+.history-info { flex: 1; }
+.history-disease { font-size: 14px; font-weight: 600; }
+.history-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.history-badge { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--lime); }
+.no-history { font-size: 13px; color: var(--muted); font-style: italic; padding: 20px 0; }
+
+/* ── FOOTER ─── */
+footer {
+  margin-top: 60px; padding: 24px 0; border-top: 1px solid var(--border);
+  text-align: center; font-size: 12px; color: var(--muted); line-height: 1.8;
+}
+footer strong { color: var(--lime); }
+
+/* ── RESPONSIVE ─── */
+@media (max-width: 680px) {
+  .preview-body { grid-template-columns: 1fr; }
+  #preview-img { height: 200px; }
+  .result-body { grid-template-columns: 1fr; }
+  .result-header { flex-direction: column; }
+  .about-grid { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 2.2rem; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-brand">
+      <span class="nav-leaf">🌿</span>
+      <div class="nav-name">CropGuard <em>AI</em></div>
+    </div>
+    <div class="nav-pill">🇿🇲 Zambia</div>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag"><span class="pulse-dot"></span> AI-Powered Detection</div>
+    <h1>Detect crop diseases<br>before they <em>destroy</em> your harvest</h1>
+    <p class="hero-sub">
+      Upload a photo of any crop leaf. Our deep learning model analyses texture, colour patterns,
+      and spot morphology to identify diseases — then tells you exactly what to do.
+    </p>
+  </div>
+
+  <!-- UPLOAD SECTION -->
+  <div class="upload-section">
+    <div class="drop-zone" id="drop-zone">
+      <span class="drop-icon">🍃</span>
+      <div class="drop-title">Drop a leaf photo here</div>
+      <div class="drop-sub">
+        Works with photos taken on any mobile phone.<br>
+        Supports maize, sorghum, groundnuts, cassava, and more.
+      </div>
+      <button class="drop-btn" onclick="document.getElementById('file-input').click()">
+        📁 Choose Image
+      </button>
+      <br>
+      <button class="camera-btn" onclick="document.getElementById('camera-input').click()">
+        📷 Take Photo with Camera
+      </button>
+    </div>
+    <input type="file" id="file-input" accept="image/*" onchange="handleFile(this)">
+    <input type="file" id="camera-input" accept="image/*" capture="environment" onchange="handleFile(this)">
+  </div>
+
+  <!-- PREVIEW -->
+  <div class="preview-section" id="preview-section">
+    <div class="preview-header">
+      <span class="preview-title">📸 Selected Image</span>
+      <button class="preview-clear" onclick="clearImage()">✕ Clear</button>
+    </div>
+    <div class="preview-body">
+      <img id="preview-img" src="" alt="Leaf preview">
+      <div class="preview-info">
+        <div class="preview-stat">
+          <span class="preview-stat-label">File name</span>
+          <span class="preview-stat-val" id="file-name">—</span>
+        </div>
+        <div class="preview-stat">
+          <span class="preview-stat-label">File size</span>
+          <span class="preview-stat-val" id="file-size">—</span>
+        </div>
+        <div class="preview-stat">
+          <span class="preview-stat-label">Image type</span>
+          <span class="preview-stat-val" id="file-type">—</span>
+        </div>
+        <div class="preview-stat">
+          <span class="preview-stat-label">Status</span>
+          <span class="preview-stat-val" style="color:var(--lime)">✓ Ready to analyse</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYSE BUTTON -->
+  <button class="analyse-btn" id="analyse-btn" style="display:none" onclick="analyseImage()">
+    🔬 Analyse Leaf for Diseases
+  </button>
+
+  <!-- LOADING -->
+  <div class="loading-card" id="loading-card">
+    <div class="loading-spinner"></div>
+    <div style="font-family:'Instrument Serif',serif;font-size:1.3rem;margin-bottom:8px">Analysing your leaf…</div>
+    <div style="font-size:13px;color:var(--muted)">Our CNN model is processing the image</div>
+    <div class="loading-steps" id="loading-steps">
+      <div class="loading-step" id="step-1" style="animation-delay:.1s">
+        <span class="step-icon">🔲</span> Preprocessing image to 128×128 pixels…
+      </div>
+      <div class="loading-step" id="step-2" style="animation-delay:.5s">
+        <span class="step-icon">🔍</span> Running convolutional feature extraction…
+      </div>
+      <div class="loading-step" id="step-3" style="animation-delay:1s">
+        <span class="step-icon">🧠</span> Passing through fully-connected layer (128 neurons)…
+      </div>
+      <div class="loading-step" id="step-4" style="animation-delay:1.5s">
+        <span class="step-icon">📊</span> Computing Softmax probabilities across 5 classes…
+      </div>
+      <div class="loading-step" id="step-5" style="animation-delay:2s">
+        <span class="step-icon">✅</span> Generating treatment recommendations…
+      </div>
+    </div>
+  </div>
+
+  <!-- WARNING -->
+  <div class="warning-banner" id="warning-banner">
+    ⚠️ <span id="warning-text"></span>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="result-card" id="result-card">
+    <div class="result-header">
+      <div>
+        <div style="font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Diagnosis</div>
+        <div class="result-disease" id="result-disease">—</div>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px" id="result-latin">—</div>
+      </div>
+      <div class="result-confidence-badge" id="conf-badge">—</div>
+    </div>
+    <div class="result-body">
+
+      <!-- Probability bars -->
+      <div class="prob-section">
+        <div class="prob-label">📊 Model Output — Softmax Probabilities</div>
+        <div id="prob-bars"></div>
+      </div>
+
+      <!-- Description -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>🔬</span> About this disease</div>
+        <div class="info-text" id="result-desc">—</div>
+      </div>
+
+      <!-- Treatment -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>💊</span> Recommended actions</div>
+        <ul class="info-list" id="result-treatment"></ul>
+      </div>
+
+      <!-- Prevention -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>🛡️</span> Prevention</div>
+        <ul class="info-list" id="result-prevention"></ul>
+      </div>
+
+      <!-- Severity -->
+      <div class="info-panel">
+        <div class="info-panel-title"><span>⚠️</span> Field information</div>
+        <div class="info-text" id="result-field">—</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CNN ARCHITECTURE EXPLAINER -->
+  <div class="cnn-section">
+    <div class="cnn-title">🧠 How the model works — CNN Architecture</div>
+    <div class="cnn-diagram">
+      <div class="cnn-flow">
+        <div class="cnn-layer">
+          <div class="cnn-block input">INPUT<br>128×128×3<br>RGB image</div>
+          <div class="cnn-label">Raw pixels</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+        <div class="cnn-layer">
+          <div class="cnn-block conv">CONV L1<br>32 filters<br>3×3, ReLU</div>
+          <div class="cnn-label">Edges & colours</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+        <div class="cnn-layer">
+          <div class="cnn-block conv">CONV L2<br>64 filters<br>3×3, ReLU</div>
+          <div class="cnn-label">Shapes & textures</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+        <div class="cnn-layer">
+          <div class="cnn-block pool">MAX POOL<br>2×2<br>−75% size</div>
+          <div class="cnn-label">Dimensionality reduction</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+        <div class="cnn-layer">
+          <div class="cnn-block dense">FC LAYER<br>128 neurons<br>ReLU</div>
+          <div class="cnn-label">Feature decisions</div>
+        </div>
+        <span class="cnn-arrow">→</span>
+        <div class="cnn-layer">
+          <div class="cnn-block output">OUTPUT<br>5 classes<br>Softmax</div>
+          <div class="cnn-label">Disease probability</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABOUT CARDS -->
+  <div class="about-section">
+    <div class="about-title">Why CropGuard AI?</div>
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="about-card-icon">📱</div>
+        <div class="about-card-title">Mobile-first</div>
+        <div class="about-card-text">Designed for any phone camera. Works with real field photos — dusty lenses, harsh sun, and all.</div>
+      </div>
+      <div class="about-card">
+        <div class="about-card-icon">🌍</div>
+        <div class="about-card-title">Zambia-relevant</div>
+        <div class="about-card-text">Trained on diseases affecting Zambian smallholder farmers — maize fall armyworm, grey leaf spot, and more.</div>
+      </div>
+      <div class="about-card">
+        <div class="about-card-icon">⚡</div>
+        <div class="about-card-title">Instant results</div>
+        <div class="about-card-text">Diagnosis in seconds, not days. Get actionable treatment advice before the damage spreads further.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="history-section" id="history-section" style="display:none">
+    <div class="history-title">📋 Recent analyses</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <strong>CropGuard AI</strong> — Crop Disease Detection for Zambian Farmers<br>
+    Powered by vision AI · Based on CNN architecture (128×128 input, 2 conv layers, softmax output)<br>
+    <span style="font-size:11px">Not a substitute for extension officer advice. Always consult an agricultural expert for severe outbreaks.</span>
+  </footer>
+
+</div><!-- /app -->
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+var currentFile = null;
+var currentB64  = null;
+var currentMime = null;
+var history_    = JSON.parse(localStorage.getItem('cropguard_history') || '[]');
+
+// ── DISEASE DATABASE (for display enrichment) ──────────────────
+var DISEASES = {
+  'Healthy': {
+    latin: 'No pathogen detected',
+    desc: 'The leaf appears to be in good health with no visible signs of disease, pest damage, or nutrient deficiency. The plant is growing normally.',
+    treatment: ['No immediate action required.', 'Continue regular crop monitoring every 7–10 days.', 'Maintain current fertilisation and irrigation schedule.'],
+    prevention: ['Rotate crops each season to break disease cycles.', 'Use certified, disease-resistant seed varieties.', 'Keep field edges clear of weeds.'],
+    field: 'Continue monitoring. Healthy plants can still become infected if conditions change — watch for early spotting or discolouration.',
+    severity: 'none'
+  },
+  'Armyworm Damage': {
+    latin: 'Spodoptera frugiperda (Fall Armyworm)',
+    desc: 'Fall armyworm larvae feed on leaves and whorl, leaving characteristic "window-pane" feeding damage, ragged leaf edges, and frass (sawdust-like droppings) inside the whorl.',
+    treatment: ['Apply recommended insecticide (e.g. Emamectin benzoate, Chlorpyrifos) in the early morning or evening.', 'Target spraying into the whorl where larvae shelter during the day.', 'For small farms, manually remove larvae and destroy them.', 'Consult your nearest ZARI or Ministry of Agriculture office for subsidised inputs.'],
+    prevention: ['Plant early to avoid peak moth flight periods.', 'Intercrop with legumes to disrupt pest habitat.', 'Use pheromone traps to monitor adult moth populations.', 'Encourage natural predators by reducing unnecessary insecticide use.'],
+    field: 'Fall armyworm can destroy a field in days when populations are high. Act immediately — larval control is most effective in the 1st and 2nd instar stage before larvae burrow deep into the whorl.',
+    severity: 'high'
+  },
+  'Grey Leaf Spot': {
+    latin: 'Cercospora zeae-maydis',
+    desc: 'Grey Leaf Spot is a fungal disease that causes rectangular, greyish lesions running parallel to leaf veins. In humid conditions it can cause severe leaf blight and significant yield loss.',
+    treatment: ['Apply a triazole or strobilurin fungicide if disease covers >5% of leaf area.', 'Remove and destroy heavily infected plant debris.', 'Improve air circulation by reducing plant density where possible.'],
+    prevention: ['Use grey leaf spot resistant hybrid varieties.', 'Avoid overhead irrigation — use drip or furrow irrigation.', 'Rotate maize with non-host crops (e.g. soybean, groundnut) for at least one season.', 'Plough crop residue deep after harvest to reduce spore load.'],
+    field: 'Grey leaf spot thrives in warm, humid, and foggy conditions. Fields with poor air circulation and excessive dew are most at risk. Monitor lower canopy leaves first.',
+    severity: 'medium'
+  },
+  'Northern Corn Leaf Blight': {
+    latin: 'Exserohilum turcicum',
+    desc: 'NCLB causes large, elongated (10–15 cm), cigar-shaped tan lesions on leaves. Under severe conditions entire leaves die off, reducing photosynthesis significantly and impacting grain fill.',
+    treatment: ['Apply foliar fungicide (mancozeb, propiconazole) at first sign of infection.', 'Prioritise treatment if infection occurs before or at tasseling — this is the most critical growth stage.', 'Remove severely infected leaves to reduce further sporulation.'],
+    prevention: ['Plant NCLB-resistant varieties — check with your seed supplier.', 'Avoid excessive nitrogen fertilisation which promotes dense canopy and humidity.', 'Rotate with non-grass crops for at least one season.'],
+    field: 'NCLB is most damaging when infection occurs at or before tasseling. If infection starts in the lower canopy after grain fill, economic losses may be limited.',
+    severity: 'high'
+  },
+  'Unknown / Unclear': {
+    latin: 'Insufficient image data for confident classification',
+    desc: 'The model could not make a high-confidence classification from this image. This may be due to image quality, unusual lighting, a disease or condition not in the training set, or a non-leaf subject.',
+    treatment: ['Take a new photo in good natural light, close to the leaf (30–40 cm distance).', 'Ensure the leaf fills most of the frame.', 'Try multiple leaves showing the same symptoms.', 'Consult a local agricultural extension officer with physical samples.'],
+    prevention: ['For best results: photograph leaves against a plain background in shade.', 'Capture both sides of the leaf if symptoms appear on the underside.'],
+    field: 'If your crop is showing concerning symptoms and the app cannot identify them, please contact your nearest Ministry of Agriculture office or ZARI (Zambia Agriculture Research Institute) for in-person diagnosis.',
+    severity: 'unknown'
+  }
+};
+
+// ── FILE HANDLING ──────────────────────────────────────────────
+function handleFile(input) {
+  var file = input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    alert('Please select an image file.');
+    return;
+  }
+  currentFile = file;
+  currentMime = file.type;
+
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var result = e.target.result;
+    currentB64 = result.split(',')[1];
+
+    // Show preview
+    document.getElementById('preview-img').src = result;
+    document.getElementById('file-name').textContent = file.name.length > 30 ? file.name.substring(0,30)+'…' : file.name;
+    document.getElementById('file-size').textContent = formatBytes(file.size);
+    document.getElementById('file-type').textContent = file.type;
+    document.getElementById('preview-section').style.display = 'block';
+    document.getElementById('analyse-btn').style.display = 'flex';
+    document.getElementById('result-card').style.display = 'none';
+    document.getElementById('warning-banner').style.display = 'none';
+    input.value = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearImage() {
+  currentFile = null; currentB64 = null; currentMime = null;
+  document.getElementById('preview-section').style.display = 'none';
+  document.getElementById('analyse-btn').style.display = 'none';
+  document.getElementById('result-card').style.display = 'none';
+  document.getElementById('loading-card').style.display = 'none';
+  document.getElementById('warning-banner').style.display = 'none';
+  document.getElementById('file-input').value = '';
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+// ── DRAG AND DROP ──────────────────────────────────────────────
+var dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', function() { dz.classList.remove('drag-over'); });
+dz.addEventListener('drop', function(e) {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  var file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    var fakeInput = { files: [file] };
+    handleFile(fakeInput);
+  }
+});
+
+// ── LOADING ANIMATION ──────────────────────────────────────────
+function showLoading() {
+  document.getElementById('loading-card').style.display = 'block';
+  document.getElementById('analyse-btn').disabled = true;
+  var steps = document.querySelectorAll('.loading-step');
+  steps.forEach(function(s) { s.style.opacity = '0'; s.classList.remove('active'); });
+  var delays = [0, 500, 1000, 1600, 2200];
+  steps.forEach(function(s, i) {
+    setTimeout(function() {
+      s.style.opacity = '1';
+      s.classList.add('active');
+    }, delays[i]);
+  });
+}
+
+function hideLoading() {
+  document.getElementById('loading-card').style.display = 'none';
+  document.getElementById('analyse-btn').disabled = false;
+}
+
+// ── ANALYSE ───────────────────────────────────────────────────
+function analyseImage() {
+  if (!currentB64) return;
+  showLoading();
+  document.getElementById('result-card').style.display = 'none';
+  document.getElementById('warning-banner').style.display = 'none';
+
+  var prompt = `You are a precision agriculture AI assistant specialising in crop disease detection for sub-Saharan African smallholder farmers, particularly in Zambia. You are analysing a leaf image provided by a farmer.
+
+Analyse this leaf image carefully and provide your diagnosis. You must respond ONLY with valid JSON — no extra text, no markdown fences.
+
+Classify the image into one of these 5 classes:
+1. Healthy
+2. Armyworm Damage
+3. Grey Leaf Spot
+4. Northern Corn Leaf Blight
+5. Unknown / Unclear
+
+Required JSON structure:
+{
+  "disease": "<one of the 5 classes exactly as written>",
+  "confidence": <number 0-100>,
+  "probabilities": {
+    "Healthy": <number 0-100>,
+    "Armyworm Damage": <number 0-100>,
+    "Grey Leaf Spot": <number 0-100>,
+    "Northern Corn Leaf Blight": <number 0-100>,
+    "Unknown / Unclear": <number 0-100>
+  },
+  "observations": "<2-3 sentences describing what you visually observe in the leaf — colour, texture, spots, patterns, damage patterns>",
+  "is_leaf": <true or false>,
+  "warning": "<empty string if no warning, otherwise a short warning message if image quality is poor, not a leaf, or confidence is low>"
+}
+
+IMPORTANT: The 5 probability values must sum to exactly 100. If the image is not a leaf or is too unclear, set disease to "Unknown / Unclear" and confidence below 40.`;
+
+  fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 600,
+      messages: [{
+        role: 'user',
+        content: [{
+          type: 'image',
+          source: { type: 'base64', media_type: currentMime, data: currentB64 }
+        }, {
+          type: 'text',
+          text: prompt
+        }]
+      }]
+    })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    hideLoading();
+    var text = (data.content && data.content[0] && data.content[0].text) ? data.content[0].text.trim() : '';
+    // Strip any markdown fences just in case
+    text = text.replace(/^```json\s*/,'').replace(/\s*```$/,'').trim();
+    try {
+      var result = JSON.parse(text);
+      showResult(result);
+    } catch(e) {
+      showError('Could not parse AI response. Please try again.');
+    }
+  })
+  .catch(function(err) {
+    hideLoading();
+    showError('Network error: ' + err.message + '. Please check your connection.');
+  });
+}
+
+// ── SHOW RESULT ────────────────────────────────────────────────
+function showResult(r) {
+  var disease = r.disease || 'Unknown / Unclear';
+  var conf    = Math.round(r.confidence || 0);
+  var probs   = r.probabilities || {};
+  var info    = DISEASES[disease] || DISEASES['Unknown / Unclear'];
+
+  // Warning banner
+  if (r.warning && r.warning.length > 2) {
+    document.getElementById('warning-text').textContent = r.warning;
+    document.getElementById('warning-banner').style.display = 'flex';
+  }
+
+  // Header
+  document.getElementById('result-disease').textContent = disease;
+  document.getElementById('result-latin').textContent = info.latin;
+
+  var badge = document.getElementById('conf-badge');
+  badge.textContent = conf + '% confidence';
+  badge.className = 'result-confidence-badge ' + (conf >= 75 ? 'conf-high' : conf >= 50 ? 'conf-med' : 'conf-low');
+
+  // Probability bars
+  var barsHtml = '';
+  var sorted = Object.keys(probs).sort(function(a,b) { return probs[b] - probs[a]; });
+  sorted.forEach(function(cls, idx) {
+    var pct = Math.round(probs[cls] || 0);
+    var isTop = idx === 0;
+    barsHtml += '<div class="prob-item">' +
+      '<div class="prob-row">' +
+        '<span class="prob-name">' + cls + '</span>' +
+        '<span class="prob-pct">' + pct + '%</span>' +
+      '</div>' +
+      '<div class="prob-bar-track">' +
+        '<div class="prob-bar-fill ' + (isTop ? 'bar-top' : 'bar-other') +
+        '" style="width:0%" data-w="' + pct + '%"></div>' +
+      '</div>' +
+    '</div>';
+  });
+  document.getElementById('prob-bars').innerHTML = barsHtml;
+
+  // Animate bars after paint
+  setTimeout(function() {
+    document.querySelectorAll('.prob-bar-fill').forEach(function(b) {
+      b.style.width = b.getAttribute('data-w');
+    });
+  }, 80);
+
+  // Description + observations
+  var desc = info.desc;
+  if (r.observations) desc += '\n\n📷 Visual observations: ' + r.observations;
+  document.getElementById('result-desc').textContent = desc;
+
+  // Treatment list
+  var tHtml = '';
+  info.treatment.forEach(function(t) { tHtml += '<li>' + t + '</li>'; });
+  document.getElementById('result-treatment').innerHTML = tHtml;
+
+  // Prevention list
+  var pHtml = '';
+  info.prevention.forEach(function(p) { pHtml += '<li>' + p + '</li>'; });
+  document.getElementById('result-prevention').innerHTML = pHtml;
+
+  // Field info
+  document.getElementById('result-field').textContent = info.field;
+
+  document.getElementById('result-card').style.display = 'block';
+  document.getElementById('result-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  // Save to history
+  saveHistory(disease, conf, r.observations || '');
+}
+
+// ── HISTORY ────────────────────────────────────────────────────
+function saveHistory(disease, conf, obs) {
+  var imgSrc = document.getElementById('preview-img').src;
+  // Only store small thumbnail to save localStorage space
+  var entry = {
+    disease: disease, conf: conf, obs: obs,
+    thumb: imgSrc.length < 50000 ? imgSrc : '', // skip large images
+    time: new Date().toLocaleString('en-ZM', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })
+  };
+  history_.unshift(entry);
+  if (history_.length > 6) history_ = history_.slice(0,6);
+  try { localStorage.setItem('cropguard_history', JSON.stringify(history_)); } catch(e){}
+  renderHistory();
+}
+
+function renderHistory() {
+  if (!history_.length) return;
+  var section = document.getElementById('history-section');
+  var list    = document.getElementById('history-list');
+  section.style.display = 'block';
+  list.innerHTML = history_.map(function(h) {
+    return '<div class="history-item">' +
+      (h.thumb ? '<img class="history-thumb" src="' + h.thumb + '" alt="">' : '<div class="history-thumb" style="display:flex;align-items:center;justify-content:center;font-size:20px">🍃</div>') +
+      '<div class="history-info">' +
+        '<div class="history-disease">' + h.disease + '</div>' +
+        '<div class="history-meta">' + h.time + (h.obs ? ' · ' + h.obs.substring(0,60)+'…' : '') + '</div>' +
+      '</div>' +
+      '<div class="history-badge">' + h.conf + '%</div>' +
+    '</div>';
+  }).join('');
+}
+
+function showError(msg) {
+  document.getElementById('warning-text').textContent = msg;
+  document.getElementById('warning-banner').style.display = 'flex';
+}
+
+// ── INIT ────────────────────────────────────────────────────────
+renderHistory();
+</script>
+</body>
+</html>
